@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片上传组件</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        .upload-container {
+            max-width: 750px;
+            margin: 0 auto;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .upload-area:hover {
+            border-color: #4CAF50;
+            background-color: #f0f8f0;
+        }
+        .upload-area input[type="file"] {
+            display: none;
+        }
+        .preview-container {
+            margin-top: 20px;
+        }
+        .preview-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status-message {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .status-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <div class="upload-container">
+        <h2>图片上传</h2>
+        <div class="upload-area">
+            <input type="file" id="fileInput" accept="image/*">
+            <p>点击按钮上传图片</p>
+            <p style="font-size: 12px; color: #666;">支持 JPG、PNG、GIF 等图片格式，上传后会自动调整为最大宽度750px</p>
+        </div>
+        <div class="preview-container" id="previewContainer">
+            <!-- 预览图片将显示在这里 -->
+        </div>
+        <div class="status-message" id="statusMessage" style="display: none;">
+            <!-- 状态消息将显示在这里 -->
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 获取DOM元素
+            var uploadArea = document.querySelector('.upload-area');
+            var fileInput = document.getElementById('fileInput');
+            var previewContainer = document.getElementById('previewContainer');
+            var statusMessage = document.getElementById('statusMessage');
+
+            // 点击上传区域触发文件选择
+            uploadArea.addEventListener('click', function(e) {
+                // 只有当点击的不是文件输入框时才触发
+                if (e.target !== fileInput) {
+                    fileInput.click();
+                }
+            });
+
+            // 处理文件选择
+            fileInput.addEventListener('change', function(e) {
+                var file = e.target.files[0];
+                if (file) {
+                    // 检查是否为图片文件
+                    if (!file.type.match('image.*')) {
+                        showStatus('请选择图片文件', 'error');
+                        return;
+                    }
+
+                    // 读取文件并预览
+                    var reader = new FileReader();
+                    reader.onload = function(e) {
+                        var img = new Image();
+                        img.onload = function() {
+                            // 调整图片大小
+                            var resizedCanvas = resizeImage(img, 750);
+                            var base64Data = resizedCanvas.toDataURL('image/jpeg', 0.8);
+                            
+                            // 转换为Blob格式
+                            var blob = dataURLtoBlob(base64Data);
+                            
+                            // 显示Blob信息
+                            showBlobInfo(blob);
+                            
+                            // 显示预览（使用blob URL）
+                            showPreview(blob);
+                            
+                            showStatus('图片上传成功并已调整大小', 'success');
+                        };
+                        img.src = e.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            // 调整图片大小的函数
+            function resizeImage(img, maxWidth) {
+                var canvas = document.createElement('canvas');
+                var ctx = canvas.getContext('2d');
+                
+                // 计算新的尺寸
+                var width = img.width;
+                var height = img.height;
+                
+                if (width > maxWidth) {
+                    var ratio = maxWidth / width;
+                    width = maxWidth;
+                    height = height * ratio;
+                }
+                
+                // 设置画布尺寸
+                canvas.width = width;
+                canvas.height = height;
+                
+                // 绘制调整后的图片
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                return canvas;
+            }
+
+            // 将base64转换为Blob格式
+            function dataURLtoBlob(dataURL) {
+                var parts = dataURL.split(',');
+                var mime = parts[0].match(/:(.*?);/)[1];
+                var bstr = atob(parts[1]);
+                var n = bstr.length;
+                var u8arr = new Uint8Array(n);
+                
+                for (var i = 0; i < n; i++) {
+                    u8arr[i] = bstr.charCodeAt(i);
+                }
+                
+                return new Blob([u8arr], { type: mime });
+            }
+
+            // 显示预览图片
+            function showPreview(blob) {
+                var blobUrl = URL.createObjectURL(blob);
+                previewContainer.innerHTML = '<img src="' + blobUrl + '" class="preview-image" alt="预览图片">';
+            }
+
+            // 显示Blob信息
+            function showBlobInfo(blob) {
+                console.log('Blob对象:', blob);
+                console.log('Blob类型:', blob.type);
+                console.log('Blob大小:', blob.size, 'bytes');
+                
+                // 创建一个FormData对象，可以用于提交到服务器
+                var formData = new FormData();
+                formData.append('file', blob, 'image.jpg');
+                
+                console.log('FormData对象:', formData);
+                console.log('可以用于提交到服务器');
+            }
+
+            // 显示状态消息
+            function showStatus(message, type) {
+                statusMessage.textContent = message;
+                statusMessage.className = 'status-message';
+                statusMessage.classList.add('status-' + type);
+                statusMessage.style.display = 'block';
+                
+                // 3秒后自动隐藏
+                setTimeout(function() {
+                    statusMessage.style.display = 'none';
+                }, 3000);
+            }
+        });
+    </script>
+</body>
+</html>
